@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Every public function, type and constant, generated from source">
+<title>API - goose-clerk</title>
+<link rel="canonical" href="https://nicodes.github.io/goose-clerk/api/">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<header><div class="wrap"><a class="brand" href="../">goose-clerk</a><nav><a href="../">Home</a><a href="../start/">Quickstart</a><a href="../guides/">Guides</a><a href="../verify/">Verify</a><a href="../api/">API</a><a href="../contribute/">Contributing</a><a href="https://github.com/nicodes/goose-clerk">GitHub</a></nav></div></header>
+<main class="wrap">
+<h1>API reference</h1>
+<p>Generated from the <code>///</code> comments in the source.</p>
+<h2><code>clerk.goose</code></h2>
+<div class="api-item" id="clerk-version"><code>fn version() -&gt; const u8[:] { return &quot;0.1.0&quot;; }</code><p>The library version. goose-clerk stays v0 until its owner decides otherwise.</p></div>
+<h2><code>src/client.goose</code></h2>
+<div class="api-item" id="src-client-API_VERSION"><code>let API_VERSION: const u8[:] = &quot;2026-05-12&quot;;</code><p>The Frontend API version the client speaks.</p></div>
+<div class="api-item" id="src-client-MAX_BODY"><code>let MAX_BODY: i64 = 262144;</code><p>A response body larger than this is refused.</p></div>
+<div class="api-item" id="src-client-MAX_IDENTIFIER"><code>let MAX_IDENTIFIER: i64 = 254;</code><p>The longest identifier (email address or username), code and username accepted, in bytes.</p></div>
+<div class="api-item" id="src-client-MAX_CLIENT_TOKEN"><code>let MAX_CLIENT_TOKEN: i64 = 4096;</code><p>The longest client token and session token accepted, in bytes.</p></div>
+<div class="api-item" id="src-client-MAX_SESSION_TOKEN"><code>let MAX_SESSION_TOKEN: i64 = 8192;</code><p>The longest session token accepted, in bytes (see `MAX_CLIENT_TOKEN`).</p></div>
+<div class="api-item" id="src-client-RESEND_COOLDOWN"><code>let RESEND_COOLDOWN: i64 = 30;</code><p>Seconds to wait before a new code may be requested.</p></div>
+<div class="api-item" id="src-client-Request"><code>struct Request</code><p>One HTTP request for the app&#x27;s transport to send. The headers are &quot;Name: value&quot; lines; they include the client token as `Authorization`, so keep them out of command lines and logs (write them to a private file).</p></div>
+<div class="api-item" id="src-client-Response"><code>struct Response</code><p>An HTTP response as the app&#x27;s transport saw it. `headers` is the response header text, as `curl --dump-header` writes it (the status line and any earlier responses may be included); only `Authorization` is read.</p></div>
+<div class="api-item" id="src-client-Kind"><code>enum Kind</code><p>What the app should do next.</p></div>
+<div class="api-item" id="src-client-Outcome"><code>struct Outcome</code><p>The result of a step: what to do next (`kind`), the failure (`error` and a terminal-ready `message`) and, for `Send`, the request to send.</p></div>
+<div class="api-item" id="src-client-Client"><code>struct Client</code><p>The client&#x27;s state. Persist `client_token(c)` when `token_changed(c)` says it moved; everything else is rebuilt by `session_restore`.</p></div>
+<div class="api-item" id="src-client-client_new"><code>fn client_new(config: Config) -&gt; Client</code><p>A client for a configuration, signed out and with no token.</p></div>
+<div class="api-item" id="src-client-client_set_token"><code>fn client_set_token(c: Client&amp;, token: const u8[:]) -&gt; bool</code><p>Loads a persisted client token. False (and nothing changes) when it is empty, too long or has forbidden bytes.</p></div>
+<div class="api-item" id="src-client-client_token"><code>fn client_token(c: const Client&amp;) -&gt; const u8[:] { return c.token[..]; }</code><p>The client token to persist (private permissions; it is a credential). Empty when signed out.</p></div>
+<div class="api-item" id="src-client-token_changed"><code>fn token_changed(c: const Client&amp;) -&gt; bool { return c.token_dirty; }</code><p>True when the client token changed since the app last called `token_saved`.</p></div>
+<div class="api-item" id="src-client-token_saved"><code>fn token_saved(c: Client&amp;) { c.token_dirty = false; }</code><p>Marks the client token as saved; call it after writing `client_token(c)` to disk.</p></div>
+<div class="api-item" id="src-client-is_signed_in"><code>fn is_signed_in(c: const Client&amp;) -&gt; bool { return c.session_id.len &gt; 0; }</code><p>True when a session is active.</p></div>
+<div class="api-item" id="src-client-session_id"><code>fn session_id(c: const Client&amp;) -&gt; const u8[:] { return c.session_id[..]; }</code><p>The active session&#x27;s id, or empty.</p></div>
+<div class="api-item" id="src-client-user_id"><code>fn user_id(c: const Client&amp;) -&gt; const u8[:] { return c.user_id[..]; }</code><p>The signed-in user&#x27;s id (the `sub` of its session tokens), or empty.</p></div>
+<div class="api-item" id="src-client-session_token"><code>fn session_token(c: const Client&amp;) -&gt; const u8[:] { return c.jwt[..]; }</code><p>The most recent session token (see `session_token_request`). Valid only after a `Kind.Token` outcome.</p></div>
+<div class="api-item" id="src-client-in_flow"><code>fn in_flow(c: const Client&amp;) -&gt; bool { return c.flow != Flow.None; }</code><p>True when a sign-in or sign-up is in progress.</p></div>
+<div class="api-item" id="src-client-awaiting_username"><code>fn awaiting_username(c: const Client&amp;) -&gt; bool { return c.awaiting_name; }</code><p>True when a sign-up waits for `username_submit`.</p></div>
+<div class="api-item" id="src-client-sign_in_begin"><code>fn sign_in_begin(c: Client&amp;, identifier: const u8[:]) -&gt; Outcome</code><p>Starts a sign-in. `identifier` is an email address or, when the instance enables usernames, a username. Replaces any flow in progress. Answers `Send` (give the request to your transport), or `Failed` (`SessionPresent`, `InvalidInput`).</p></div>
+<div class="api-item" id="src-client-sign_up_begin"><code>fn sign_up_begin(c: Client&amp;, email: const u8[:], username: const u8[:]) -&gt; Outcome</code><p>Starts a sign-up with an email address and, when the instance requires one, a username (empty to leave it for `username_submit` after the code). Replaces any flow in progress.</p></div>
+<div class="api-item" id="src-client-code_submit"><code>fn code_submit(c: Client&amp;, code: const u8[:]) -&gt; Outcome</code><p>Submits the emailed code. Answers `Send`, or `Failed` with `NoFlow` or `InvalidInput`.</p></div>
+<div class="api-item" id="src-client-code_resend"><code>fn code_resend(c: Client&amp;, now: i64) -&gt; Outcome</code><p>Asks for a new code. `now` is the current Unix time; a code asked for less than `RESEND_COOLDOWN` seconds after the last one answers `Failed` with `ResendCooldown`.</p></div>
+<div class="api-item" id="src-client-username_submit"><code>fn username_submit(c: Client&amp;, username: const u8[:]) -&gt; Outcome</code><p>Supplies the username a sign-up still needs (after `NeedsUsername`).</p></div>
+<div class="api-item" id="src-client-flow_cancel"><code>fn flow_cancel(c: Client&amp;)</code><p>Abandons the sign-in or sign-up in progress. Local only; Clerk expires the attempt by itself.</p></div>
+<div class="api-item" id="src-client-session_restore"><code>fn session_restore(c: Client&amp;) -&gt; Outcome</code><p>Restores a session from the persisted client token. Without a token it answers `NotSignedIn` at once.</p></div>
+<div class="api-item" id="src-client-session_token_request"><code>fn session_token_request(c: Client&amp;, now: i64, min_validity: i64) -&gt; Outcome</code><p>A session token for the API (Clerk&#x27;s tokens live 60 seconds). Answers `Token` straight from the cache when the cached token has at least `min_validity` seconds left at `now`; otherwise `Send` a mint request.</p></div>
+<div class="api-item" id="src-client-sign_out"><code>fn sign_out(c: Client&amp;) -&gt; Outcome</code><p>Ends the session. Without one it answers `SignedOut` at once. On `SignedOut` the client token is forgotten as well, so `token_changed` is true and the app deletes its saved token.</p></div>
+<div class="api-item" id="src-client-transport_failed"><code>fn transport_failed(c: Client&amp;, too_large: bool) -&gt; Outcome</code><p>Tells the client that the transport got no HTTP answer (`too_large` when the body exceeded the limit).</p></div>
+<div class="api-item" id="src-client-receive"><code>fn receive(c: Client&amp;, resp: Response, now: i64) -&gt; Outcome</code><p>Gives the client the answer to the request of the last `Send` outcome. `now` is the current Unix time. The result is `Send` again when the step needs another request (for example the code request after a sign-in), or the final outcome.</p></div>
+<div class="api-item" id="src-client-kind_name"><code>fn kind_name(k: Kind) -&gt; const u8[:]</code><p>The stable lowercase name of an outcome kind, for logs and tests.</p></div>
+<h2><code>src/config.goose</code></h2>
+<div class="api-item" id="src-config-Config"><code>struct Config</code><p>Where a Clerk instance answers.</p></div>
+<div class="api-item" id="src-config-MAX_HOST"><code>let MAX_HOST: i64 = 253;</code><p>The longest host name accepted.</p></div>
+<div class="api-item" id="src-config-config_from_key"><code>fn config_from_key(key: const u8[:], out: Config&amp;) -&gt; bool</code><p>Reads a publishable key (`pk_live_...` or `pk_test_...`, the base64 of `&lt;frontend-api-host&gt;$`). False when the key is malformed, so a secret key (`sk_...`) or a mistyped value is refused.</p></div>
+<div class="api-item" id="src-config-config_with_origin"><code>fn config_with_origin(origin: const u8[:], out: Config&amp;) -&gt; bool</code><p>A configuration for an explicit origin: `https://host`, or `http://127.0.0.1:port` or `http://localhost:port` for a local fixture server. False for anything else (no path, no query, no credentials, no other cleartext host).</p></div>
+<h2><code>src/errors.goose</code></h2>
+<div class="api-item" id="src-errors-ErrorKey"><code>enum ErrorKey</code><p>Why a step failed. The set mirrors gd-clerk&#x27;s error keys where they apply.</p></div>
+<div class="api-item" id="src-errors-error_message"><code>fn error_message(k: ErrorKey) -&gt; const u8[:]</code><p>A short default message for an error key, suitable for a terminal.</p></div>
+<div class="api-item" id="src-errors-error_name"><code>fn error_name(k: ErrorKey) -&gt; const u8[:]</code><p>The stable lowercase name of an error key, for logs and tests.</p></div>
+<h2><code>src/keys.goose</code></h2>
+<div class="api-item" id="src-keys-MIN_KEY_BITS"><code>let MIN_KEY_BITS: i64 = 2048;</code><p>The smallest and largest RSA modulus accepted, in bits.</p></div>
+<div class="api-item" id="src-keys-MAX_KEY_BITS"><code>let MAX_KEY_BITS: i64 = 4096;</code><p>See `MIN_KEY_BITS`.</p></div>
+<div class="api-item" id="src-keys-Key"><code>struct Key</code><p>An RSA public key as the DER RSAPublicKey that goose-tls verifies with, and its key id when one is known.</p></div>
+<div class="api-item" id="src-keys-key_from_parts"><code>fn key_from_parts(n_raw: const u8[:], e_raw: const u8[:], out: Key&amp;) -&gt; bool</code><p>Builds a key from big-endian modulus and exponent bytes. False when the modulus is outside 2048 to 4096 bits or the exponent is even or below 3 (or above 32 bits).</p></div>
+<div class="api-item" id="src-keys-key_from_jwk"><code>fn key_from_jwk(text: const u8[:], out: Key&amp;) -&gt; bool</code><p>Reads a JWK (`{&quot;kty&quot;:&quot;RSA&quot;,&quot;n&quot;:...,&quot;e&quot;:...}`) or a JWKS (`{&quot;keys&quot;:[...]}`, the first RSA signing key is taken).</p></div>
+<div class="api-item" id="src-keys-key_from_pem"><code>fn key_from_pem(text: const u8[:], out: Key&amp;) -&gt; bool</code><p>Reads a PEM public key: `BEGIN PUBLIC KEY` (SubjectPublicKeyInfo) or `BEGIN RSA PUBLIC KEY` (PKCS#1). The two-character text `\n` stands for a newline, so a key kept on one line in an environment variable works.</p></div>
+<div class="api-item" id="src-keys-key_from_text"><code>fn key_from_text(text: const u8[:], out: Key&amp;) -&gt; bool</code><p>Reads a key in either form: text starting with `{` is a JWK or JWKS, anything else a PEM.</p></div>
+<h2><code>src/text.goose</code></h2>
+<div class="api-item" id="src-text-form_escape"><code>fn form_escape(out: u8[&gt;..]&amp;, s: const u8[:])</code><p>Appends `s` to `out` percent-encoded for an application/x-www-form-urlencoded value.</p></div>
+<div class="api-item" id="src-text-is_token_text"><code>fn is_token_text(s: const u8[:]) -&gt; bool</code><p>True when every byte is printable ASCII (no spaces, no controls, no DEL).</p></div>
+<div class="api-item" id="src-text-base64url_decode"><code>fn base64url_decode(out: u8[&gt;..]&amp;, s: const u8[:]) -&gt; bool</code><p>Decodes unpadded or padded base64url (RFC 4648 section 5) into `out`. False on any invalid byte or length.</p></div>
+<div class="api-item" id="src-text-base64url_encode"><code>fn base64url_encode(out: u8[&gt;..]&amp;, src: const u8[:])</code><p>Appends the unpadded base64url text of `src` to `out`.</p></div>
+<div class="api-item" id="src-text-header_value"><code>fn header_value(headers: const u8[:], name: const u8[:], found: bool&amp;) -&gt; u8[&gt;..]</code><p>The value of the last header named `name` in a block of &quot;Name: value&quot; lines (one or several HTTP responses, as `curl --dump-header` writes them). Found is false when there is no such header.</p></div>
+<h2><code>src/verify.goose</code></h2>
+<div class="api-item" id="src-verify-Reason"><code>enum Reason</code><p>Why a token was refused.</p></div>
+<div class="api-item" id="src-verify-DEFAULT_MAX_TOKEN"><code>let DEFAULT_MAX_TOKEN: i64 = 8192;</code><p>The default and the largest accepted raw token size.</p></div>
+<div class="api-item" id="src-verify-MAX_LEEWAY"><code>let MAX_LEEWAY: i64 = 300;</code><p>The largest clock skew accepted, in seconds, whatever the options say.</p></div>
+<div class="api-item" id="src-verify-VerifyOptions"><code>struct VerifyOptions</code><p>How to verify.</p></div>
+<div class="api-item" id="src-verify-Verified"><code>struct Verified</code><p>A verified token&#x27;s claims. `payload` is the raw claims JSON, for `claim_string` and `claim_int`.</p></div>
+<div class="api-item" id="src-verify-is_ok"><code>fn is_ok(v: const Verified&amp;) -&gt; bool { return v.reason == Reason.Ok; }</code><p>True when the token verified.</p></div>
+<div class="api-item" id="src-verify-reason_name"><code>fn reason_name(r: Reason) -&gt; const u8[:]</code><p>The stable lowercase name of a reason.</p></div>
+<div class="api-item" id="src-verify-claim_string"><code>fn claim_string(v: const Verified&amp;, name: const u8[:]) -&gt; u8[&gt;..], bool</code><p>The string claim `name` of a verified token, or false when it is absent or not a string.</p></div>
+<div class="api-item" id="src-verify-claim_int"><code>fn claim_int(v: const Verified&amp;, name: const u8[:]) -&gt; i64, bool</code><p>The integer claim `name` of a verified token, or false when it is absent or not an integer.</p></div>
+<div class="api-item" id="src-verify-verify"><code>fn verify(token: const u8[:], now: i64, opts: const VerifyOptions&amp;) -&gt; Verified</code><p>Verifies `token` at Unix time `now`. Requires an RS256 signature by the configured key, a string `sub`, an integer `exp` that has not passed, `nbf` and `iat` (when present) not in the future, the exact issuer, and an `azp` in the allow-list when one is set. The raw size is checked before anything is decoded. Nothing is fetched and no clock is read.</p></div>
+<div class="api-item" id="src-verify-unverified_exp"><code>fn unverified_exp(token: const u8[:]) -&gt; i64</code><p>Reads `exp` from a token&#x27;s payload without verifying anything (for a client&#x27;s own cache of a token it just received).</p></div>
+</main>
+</body>
+</html>

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Install Goose and import goose-clerk">
+<title>Quickstart - goose-clerk</title>
+<link rel="canonical" href="https://nicodes.github.io/goose-clerk/start/">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<header><div class="wrap"><a class="brand" href="../">goose-clerk</a><nav><a href="../">Home</a><a href="../start/">Quickstart</a><a href="../guides/">Guides</a><a href="../verify/">Verify</a><a href="../api/">API</a><a href="../contribute/">Contributing</a><a href="https://github.com/nicodes/goose-clerk">GitHub</a></nav></div></header>
+<main class="wrap">
+<h1>Quickstart</h1>
+<p>Install Goose 2026.6 (or use <code>mise use github:aardappel/goose@2026.6</code>), then import the library at a git ref in your program's root file. goose-clerk uses <a href="https://github.com/nicodes/goose-tls">goose-tls</a> for RSA and SHA-256, which the compiler fetches from the requirement in the library.</p>
+<pre><code>import clerk from "nicodes/goose-clerk@v0.1.0";</code></pre>
+<p>Pin a tag or a commit for reproducible builds. The client needs only a publishable key (<code>pk_live_...</code> or <code>pk_test_...</code>, a public value) and an HTTP transport. Clerk secret keys are never needed and never accepted: <code>config_from_key</code> refuses anything that is not a publishable key.</p>
+
+</main>
+</body>
+</html>

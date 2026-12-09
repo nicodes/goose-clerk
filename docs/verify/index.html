@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Verify Clerk session tokens on a server">
+<title>Verify - goose-clerk</title>
+<link rel="canonical" href="https://nicodes.github.io/goose-clerk/verify/">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<header><div class="wrap"><a class="brand" href="../">goose-clerk</a><nav><a href="../">Home</a><a href="../start/">Quickstart</a><a href="../guides/">Guides</a><a href="../verify/">Verify</a><a href="../api/">API</a><a href="../contribute/">Contributing</a><a href="https://github.com/nicodes/goose-clerk">GitHub</a></nav></div></header>
+<main class="wrap">
+<h1>Verify session tokens</h1>
+<p>A server that accepts Clerk sessions verifies the bearer token itself, with no call to Clerk. Configure the instance's public key (a JWK, a JWKS or a PEM, all public values) and its issuer, which is exactly the Frontend API origin, for example <code>https://clerk.example.com</code>.</p>
+<pre><code>import clerk from &quot;nicodes/goose-clerk@main&quot;;
+import std;
+
+fn main() {
+    // The instance&#x27;s public key, a JWK or a PEM, and its issuer (the Frontend API origin) are configuration, not secrets.
+    var options = clerk::VerifyOptions { .. };
+    options.issuer.append(&quot;https://clerk.example.com&quot;);
+    // A JWK, a JWKS or a PEM: for example the key from https://clerk.example.com/.well-known/jwks.json.
+    let key_text = &quot;{\&quot;kty\&quot;:\&quot;RSA\&quot;,\&quot;n\&quot;:\&quot;...\&quot;,\&quot;e\&quot;:\&quot;AQAB\&quot;}&quot;;
+    if !clerk::key_from_text(key_text, options.key) { print(&quot;the key is not usable\n&quot;); return; }
+
+    let now: i64 = 1800000000;   // replace with your clock
+    let token = &quot;eyJ...&quot;;        // the bearer token of a request
+    let verified = clerk::verify(token, now, options);
+    if clerk::is_ok(verified) {
+        // verified.sub is the user id; custom claims come from the session token template.
+        let name, present = clerk::claim_string(verified, &quot;username&quot;);
+        if present { print(verified.sub[..], &quot; is &quot;, name[..], &quot;\n&quot;); }
+    } else {
+        print(&quot;refused: &quot;, clerk::reason_name(verified.reason), &quot;\n&quot;);
+    }
+}</code></pre>
+<p>The checks, in order:</p>
+<ul>
+<li>the raw token is at most <code>max_token_bytes</code> (default 8192, never more than 16384) before anything is decoded;</li>
+<li>three base64url parts, a header whose <code>alg</code> is exactly <code>RS256</code> and which carries no <code>crit</code>, <code>jku</code>, <code>jwk</code>, <code>x5u</code> or <code>x5c</code>, and a <code>kid</code> equal to the key's when the key has one;</li>
+<li>an RSASSA-PKCS1-v1_5 signature over SHA-256 (goose-tls), by a key of 2048 to 4096 bits;</li>
+<li><code>exp</code> is present, an integer and not past (with a clock skew of at most 300 seconds), <code>sub</code> is a non-empty string, <code>iss</code> equals the issuer exactly, <code>nbf</code> and <code>iat</code> when present are integers and not in the future beyond the skew;</li>
+<li>when <code>authorized_parties</code> is set, <code>azp</code> is present and in the list. Clerk's native session tokens carry no <code>azp</code>, so leave the list empty for native clients.</li>
+</ul>
+<p>The verified claims are on the result: <code>sub</code>, <code>sid</code>, <code>iss</code>, <code>azp</code>, <code>exp</code>, <code>iat</code>, <code>nbf</code>, and every other claim, including those from a session token template such as <code>username</code>, through <code>claim_string</code> and <code>claim_int</code>.</p>
+
+</main>
+</body>
+</html>

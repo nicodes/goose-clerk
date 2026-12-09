@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Sign up, sign in, restore and sign out with an email code">
+<title>Guides - goose-clerk</title>
+<link rel="canonical" href="https://nicodes.github.io/goose-clerk/guides/">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<header><div class="wrap"><a class="brand" href="../">goose-clerk</a><nav><a href="../">Home</a><a href="../start/">Quickstart</a><a href="../guides/">Guides</a><a href="../verify/">Verify</a><a href="../api/">API</a><a href="../contribute/">Contributing</a><a href="https://github.com/nicodes/goose-clerk">GitHub</a></nav></div></header>
+<main class="wrap">
+<h1>Guides</h1>
+<h2>The shape of the client</h2>
+<p>Every step has two halves. A function such as <code>sign_in_begin</code> returns an <code>Outcome</code>. When its <code>kind</code> is <code>Send</code>, send <code>outcome.request</code> (a method, a URL, "Name: value" header lines and a form body) with your own transport, then give the answer to <code>receive</code> as a <code>Response</code> (status, response header text, body). <code>receive</code> answers <code>Send</code> again when a step needs a second request, and otherwise a final outcome: <code>CodeSent</code>, <code>NeedsUsername</code>, <code>Authenticated</code>, <code>Token</code>, <code>SignedOut</code>, <code>Restored</code>, <code>NotSignedIn</code> or <code>Failed</code> with an <code>ErrorKey</code> and a message ready for a terminal. When the transport gets no HTTP answer, call <code>transport_failed</code>.</p>
+<p>The request headers carry the client token as <code>Authorization</code>, so write them to a private file rather than a command line. The response header text must include <code>Authorization</code> when the server sent one: Clerk rotates the client token, and <code>receive</code> picks the new value up. Save <code>client_token(client)</code> (private permissions) whenever <code>token_changed(client)</code> is true, then call <code>token_saved</code>.</p>
+<h2>Sign in</h2>
+<p>The identifier is an email address or, when the instance has usernames enabled, a username. The only first factor supported is the email code; a password, a second factor or a captcha answers <code>Failed</code> with <code>UnsupportedChallenge</code>. A wrong code leaves the flow open for another try. <code>code_resend</code> asks for a new code after a 30 second cooldown, and <code>flow_cancel</code> abandons the attempt.</p>
+<pre><code>import clerk from &quot;nicodes/goose-clerk@main&quot;;
+import std;
+
+// Stand-in for your own HTTP transport (curl, a socket, goose-tls or Aukio). It sends the request and returns the
+// response; `headers` is the response header text, which carries the rotating client token.
+fn transport(request: clerk::Request) -&gt; clerk::Response {
+    return clerk::Response { status: 0, headers: &quot;&quot;, body: &quot;&quot; };
+}
+
+// Runs requests until the step is final: `receive` answers `Send` again when a step needs a second request.
+fn run(client: clerk::Client&amp;, first: clerk::Outcome, now: i64) -&gt; clerk::Outcome {
+    var outcome = first;
+    while outcome.kind == clerk::Kind.Send {
+        let response = transport(outcome.request);
+        if response.status == 0 { return clerk::transport_failed(client, false); }
+        outcome = clerk::receive(client, response, now);
+    }
+    return outcome;
+}
+
+fn main() {
+    // The publishable key is public. It names the instance&#x27;s Frontend API.
+    var config = clerk::Config { .. };
+    assert(clerk::config_from_key(&quot;pk_live_Y2xlcmsudGVybWNhLmRlJA&quot;, config));
+    var client = clerk::client_new(config);
+    let now: i64 = 1800000000;   // replace with your clock
+
+    // Restore a saved session: the client token is the only thing to keep between runs.
+    // clerk::client_set_token(client, saved_token);
+    // run(client, clerk::session_restore(client), now);
+
+    // Sign in with an email address or a username, then the code Clerk emails.
+    let sent = run(client, clerk::sign_in_begin(client, &quot;ada@example.com&quot;), now);
+    if sent.kind != clerk::Kind.CodeSent { print(sent.message[..], &quot;\n&quot;); return; }
+    let done = run(client, clerk::code_submit(client, &quot;424242&quot;), now);
+    if done.kind == clerk::Kind.Authenticated {
+        // Save clerk::client_token(client) now, with private permissions, when clerk::token_changed(client).
+        // Each API call gets a fresh session token (Clerk&#x27;s live 60 seconds, so ask for 10 seconds of validity).
+        let token = run(client, clerk::session_token_request(client, now, 10), now);
+        if token.kind == clerk::Kind.Token {
+            // Send &quot;Authorization: Bearer &lt;clerk::session_token(client)&gt;&quot; to your API.
+            print(&quot;signed in as &quot;, clerk::user_id(client), &quot;\n&quot;);
+        }
+    }
+}</code></pre>
+<h2>Sign up</h2>
+<p><code>sign_up_begin</code> takes an email address and, when you have it, a username. If the instance requires a username and you sent none, <code>receive</code> answers <code>NeedsUsername</code> after the code, and <code>username_submit</code> finishes the sign-up. A closed instance (a waitlist or invitation only) answers <code>SignUpRestricted</code>.</p>
+<pre><code>import clerk from &quot;nicodes/goose-clerk@main&quot;;
+import std;
+
+fn transport(request: clerk::Request) -&gt; clerk::Response {
+    return clerk::Response { status: 0, headers: &quot;&quot;, body: &quot;&quot; };
+}
+
+fn run(client: clerk::Client&amp;, first: clerk::Outcome, now: i64) -&gt; clerk::Outcome {
+    var outcome = first;
+    while outcome.kind == clerk::Kind.Send {
+        let response = transport(outcome.request);
+        if response.status == 0 { return clerk::transport_failed(client, false); }
+        outcome = clerk::receive(client, response, now);
+    }
+    return outcome;
+}
+
+fn main() {
+    var config = clerk::Config { .. };
+    assert(clerk::config_from_key(&quot;pk_test_bW9kZWwtZ29ibGluLTEyODMuY2xlcmsuYWNjb3VudHMuZGV2JA&quot;, config));
+    var client = clerk::client_new(config);
+    let now: i64 = 1800000000;
+
+    // An email address, and the username when you already have it (leave it empty to ask after the code).
+    let sent = run(client, clerk::sign_up_begin(client, &quot;ada@example.com&quot;, &quot;&quot;), now);
+    if sent.kind != clerk::Kind.CodeSent { print(sent.message[..], &quot;\n&quot;); return; }
+    var outcome = run(client, clerk::code_submit(client, &quot;424242&quot;), now);
+    if outcome.kind == clerk::Kind.NeedsUsername {
+        // The instance requires a username and the email is verified: send one.
+        outcome = run(client, clerk::username_submit(client, &quot;ada_lovelace&quot;), now);
+    }
+    if outcome.kind == clerk::Kind.Authenticated { print(&quot;signed up as &quot;, clerk::user_id(client), &quot;\n&quot;); }
+}</code></pre>
+<h2>Restore, session tokens and sign-out</h2>
+<ul>
+<li><code>client_set_token</code> then <code>session_restore</code> brings back a saved session; without a token it answers <code>NotSignedIn</code> at once, and a token the server rejects is forgotten.</li>
+<li><code>session_token_request(client, now, min_validity)</code> answers <code>Token</code> from the cache while the cached token has at least <code>min_validity</code> seconds left; otherwise it builds the request that mints a new 60 second token. Read it with <code>session_token(client)</code>.</li>
+<li><code>sign_out</code> removes the session and forgets the client token (<code>token_changed</code> becomes true, so delete the saved file).</li>
+</ul>
+<h2>Limits</h2>
+<p>Identifiers up to 254 bytes, usernames up to 64, codes of 4 to 12 letters or digits, client tokens up to 4096 bytes, session tokens up to 8192, response bodies up to 256 KiB. Input outside these limits answers <code>InvalidInput</code> without building a request.</p>
+
+</main>
+</body>
+</html>
