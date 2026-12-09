@@ -1,6 +1,7 @@
-"""Build Goose from its release tag where no release binary exists (Linux arm64).
+"""Build Goose from its release tag where no release binary exists (Linux arm64), then fetch the packages the tests declare.
 
-Every other platform gets Goose from Mise's pinned release asset, so this does nothing there.
+Every other platform gets Goose from Mise's pinned release asset, so only the fetch runs there. The fetch is the one network step:
+after it every Goose command runs with --offline.
 """
 
 from pathlib import Path
@@ -27,6 +28,7 @@ def run(*args, **kwargs):
 def main():
     if not needs_source_build():
         print("Goose comes from the pinned release; nothing to build.")
+        run("goose", "fetch", ROOT / "tests" / "smoke.goose", cwd=ROOT)
         return
     goose = BUILD / "goose"
     if not SOURCE.exists():
@@ -41,6 +43,7 @@ def main():
         if (SOURCE / name).exists() and not (BUILD / name).exists():
             shutil.copytree(SOURCE / name, BUILD / name)
     run(goose, "--version")
+    run(goose, "fetch", ROOT / "tests" / "smoke.goose", cwd=ROOT)
 
 
 if __name__ == "__main__":
