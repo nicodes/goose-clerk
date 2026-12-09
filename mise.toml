@@ -1,0 +1,60 @@
+min_version = "2026.11.7"
+
+[tools]
+"github:aardappel/goose" = "2026.6"
+python = "3.13.11"
+
+[settings]
+lockfile = true
+lockfile_platforms = ["linux-x64", "linux-arm64", "macos-arm64", "macos-x64", "windows-x64"]
+task.run_auto_install = false
+
+[env]
+GOOSE_HOME = "{{config_root}}/.artifacts/goose"
+PYTHONUTF8 = "1"
+PYTHONDONTWRITEBYTECODE = "1"
+_.path = ["{{config_root}}/.artifacts/goose-build"]
+
+[tasks.help]
+description = "List the implemented tasks"
+run = "mise tasks ls"
+
+[tasks.setup]
+description = "Install the pinned Goose and Python (Goose is built from its release tag on Linux arm64)"
+shell = "bash -c"
+run = '''
+set -euo pipefail
+if [[ "$(uname -s)-$(uname -m)" == Linux-aarch64 ]]; then
+  mise install --locked python
+else
+  mise install --locked
+fi
+"$(mise which python)" tools/setup_goose.py
+'''
+
+[tasks.build]
+description = "Type-check the library entry point and build and run a native smoke program"
+run = "python tools/build.py"
+
+[tasks.test]
+description = "Run formatting, unit and documentation checks"
+run = [
+    { task = "test:lint" },
+    { task = "test:unit" },
+    { task = "test:docs" },
+]
+
+[tasks."test:lint"]
+description = "Check Goose formatting, that the tree is pure Goose, and that the signed fixtures are current"
+run = [
+    "goose format --check .",
+    "python tools/lint.py",
+]
+
+[tasks."test:unit"]
+description = "Run the verifier, the client flows against the Clerk fixture, and the type-check of every program"
+run = "python tools/run_tests.py unit"
+
+[tasks."test:docs"]
+description = "Build the documentation site and check its links, snippets and API outline"
+run = "python tools/build_docs.py --check"
