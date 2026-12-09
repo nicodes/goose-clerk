@@ -223,7 +223,7 @@ fn handle(s: Server&, req: clerk::Request, origin: const u8[:]) -> clerk::Respon
         if auth.len == 0 { return reply(s, 200, client_json(s)[..], true); }
         let c = client_json(s);
         s.body.clear(); s.headers.clear();
-        s.body.append(str("{\"response\":", c[..], ",\"client\":", c[..], "}")[..]);
+        s.body.append(str("{\"response\":", c[..], ",\"client\":null}")[..]);
         return clerk::Response { status: 200, headers: s.headers[..], body: s.body[..] };
     }
     if method == "POST" && path.len > 20 && path[0..20] == "/v1/client/sessions/" {

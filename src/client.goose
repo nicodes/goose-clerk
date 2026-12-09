@@ -447,12 +447,13 @@ fn absorb_authorization(c: Client&, headers: const u8[:]) {
     if valid_token_text(v, MAX_CLIENT_TOKEN) { set_token_value(c, v); }
 }
 
-// The client object of a response: the "client" member, or the "response" member of GET /v1/client.
+// The client object of a response: the "response" member of GET /v1/client (whose "client" member is null), or the "client"
+// member of every other response.
 fn client_node(root: json::Node?) -> json::Node? {
-    let client = json::member(root, "client");
-    if client { return client; }
     let response = json::member(root, "response");
     if json::member(response, "sessions") { return response; }
+    let client = json::member(root, "client");
+    if json::member(client, "sessions") { return client; }
     return null;
 }
 
