@@ -1,4 +1,4 @@
-<!-- Generated from private documentation source. Do not edit directly. Source SHA256: fe2d4396180dfdd646f6578a51d19ca89165c7c0dbb5028aee20fd5ae9c8d3f4 -->
+<!-- Generated from private documentation source. Do not edit directly. Source SHA256: bffa5c6f64f105df44182380c3147188424d0b5dab44b7f03203d81d8c6994e9 -->
 
 # goose-clerk
 
@@ -11,7 +11,7 @@ goose-clerk is pre-release (v0) and has not been externally audited.
 Import the library at a git ref in your program's root file. It uses [goose-tls](https://github.com/nicodes/goose-tls) for RSA and SHA-256.
 
 ```goose
-import clerk from "nicodes/goose-clerk@v0.1.0";
+import clerk from "nicodes/goose-clerk@v0.2.0";
 
 fn main() {
     var config = clerk::Config { .. };
@@ -28,7 +28,7 @@ fn main() {
 }
 ```
 
-The client signs in with an email or username and the email-code factor, signs up with an email (and a username when the instance requires one), resends and cancels, restores a session from a saved client token, mints 60-second session tokens (cached until close to expiry) and signs out. Results are typed, with error keys such as `InvalidCode`, `AccountNotFound`, `RateLimit` and `SignUpRestricted`. Inputs have strict limits. The client token is a credential: persist it with private permissions, and keep request headers off command lines.
+The client signs in with an email or username and the email-code factor, signs up with an email (and a username when the instance requires one), resends and cancels, restores a session from a saved client token, changes the signed-in user's username (`username_update`, which drops the cached session token so the next one carries the new name), mints 60-second session tokens (cached until close to expiry) and signs out. Results are typed, with error keys such as `InvalidCode`, `AccountNotFound`, `RateLimit` and `SignUpRestricted`. Inputs have strict limits. The client token is a credential: persist it with private permissions, and keep request headers off command lines.
 
 To verify a session token on a server, give `clerk::verify` the instance's public key (a JWK, a JWKS or a PEM) and its issuer. It requires an RS256 signature, `exp` and `sub`, the exact issuer and sane `nbf` and `iat`, bounds the raw size and the clock skew, and can check `azp` against an allow-list. The verified claims, including custom ones such as `username`, come back on the result.
 
