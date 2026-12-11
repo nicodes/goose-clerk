@@ -14,7 +14,7 @@
 <h1>API reference</h1>
 <p>Generated from the <code>///</code> comments in the source.</p>
 <h2><code>clerk.goose</code></h2>
-<div class="api-item" id="clerk-version"><code>fn version() -&gt; const u8[:] { return &quot;0.1.0&quot;; }</code><p>The library version. goose-clerk stays v0 until its owner decides otherwise.</p></div>
+<div class="api-item" id="clerk-version"><code>fn version() -&gt; const u8[:] { return &quot;0.2.0&quot;; }</code><p>The library version. goose-clerk stays v0 until its owner decides otherwise.</p></div>
 <h2><code>src/client.goose</code></h2>
 <div class="api-item" id="src-client-API_VERSION"><code>let API_VERSION: const u8[:] = &quot;2026-05-12&quot;;</code><p>The Frontend API version the client speaks.</p></div>
 <div class="api-item" id="src-client-MAX_BODY"><code>let MAX_BODY: i64 = 262144;</code><p>A response body larger than this is refused.</p></div>
@@ -43,6 +43,7 @@
 <div class="api-item" id="src-client-code_submit"><code>fn code_submit(c: Client&amp;, code: const u8[:]) -&gt; Outcome</code><p>Submits the emailed code. Answers `Send`, or `Failed` with `NoFlow` or `InvalidInput`.</p></div>
 <div class="api-item" id="src-client-code_resend"><code>fn code_resend(c: Client&amp;, now: i64) -&gt; Outcome</code><p>Asks for a new code. `now` is the current Unix time; a code asked for less than `RESEND_COOLDOWN` seconds after the last one answers `Failed` with `ResendCooldown`.</p></div>
 <div class="api-item" id="src-client-username_submit"><code>fn username_submit(c: Client&amp;, username: const u8[:]) -&gt; Outcome</code><p>Supplies the username a sign-up still needs (after `NeedsUsername`).</p></div>
+<div class="api-item" id="src-client-username_update"><code>fn username_update(c: Client&amp;, username: const u8[:]) -&gt; Outcome</code><p>Changes the signed-in user&#x27;s username in Clerk (`PATCH /v1/me`). Clerk enforces its own rules and uniqueness: a taken name fails with `UsernameTaken` and a disallowed one with `InvalidUsername`; show `message` to the player. On `UsernameUpdated` the cached session token is dropped, so ask for a new one before telling an API about the change.</p></div>
 <div class="api-item" id="src-client-flow_cancel"><code>fn flow_cancel(c: Client&amp;)</code><p>Abandons the sign-in or sign-up in progress. Local only; Clerk expires the attempt by itself.</p></div>
 <div class="api-item" id="src-client-session_restore"><code>fn session_restore(c: Client&amp;) -&gt; Outcome</code><p>Restores a session from the persisted client token. Without a token it answers `NotSignedIn` at once.</p></div>
 <div class="api-item" id="src-client-session_token_request"><code>fn session_token_request(c: Client&amp;, now: i64, min_validity: i64) -&gt; Outcome</code><p>A session token for the API (Clerk&#x27;s tokens live 60 seconds). Answers `Token` straight from the cache when the cached token has at least `min_validity` seconds left at `now`; otherwise `Send` a mint request.</p></div>

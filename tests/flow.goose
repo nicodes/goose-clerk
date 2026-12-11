@@ -100,6 +100,24 @@ fn main() {
     expect_kind("restored", drive(r, s, clerk::session_restore(r), now), clerk::Kind.Restored);
     check("restored session", clerk::is_signed_in(r) && clerk::session_id(r) == clerk::session_id(c));
 
+    // ---- Changing the username of a signed-in user ----
+    var signed_out = new_client();
+    expect_error("a username change needs a session", clerk::username_update(signed_out, "grace_h"), clerk::ErrorKey.SessionExpired);
+    expect_error("an empty username", clerk::username_update(c, ""), clerk::ErrorKey.InvalidUsername);
+    expect_kind("a token is minted", drive(c, s, clerk::session_token_request(c, now, 0), now), clerk::Kind.Token);
+    check("and cached", clerk::session_token_request(c, now, 0).kind == clerk::Kind.Token);
+    let rename = clerk::username_update(c, "ada_new");
+    check("the update is a PATCH of /v1/me", rename.request.method[..] == "PATCH" && contains(rename.request.url[..], "/v1/me?") && rename.request.body[..] == "username=ada_new");
+    expect_kind("the username is updated", drive(c, s, rename, now), clerk::Kind.UsernameUpdated);
+    check("the cached token is dropped", clerk::session_token_request(c, now, 0).kind == clerk::Kind.Send);
+    expect_kind("a fresh token is minted", drive(c, s, clerk::session_token_request(c, now, 0), now), clerk::Kind.Token);
+    fixture::add_user(s, "other@example.com", "taken_name");
+    expect_error("a taken username", drive(c, s, clerk::username_update(c, "Taken_Name"), now), clerk::ErrorKey.UsernameTaken);
+    expect_error("a name Clerk finds too short", drive(c, s, clerk::username_update(c, "ab"), now), clerk::ErrorKey.InvalidUsername);
+    expect_kind("the same name again is fine", drive(c, s, clerk::username_update(c, "ada_new"), now), clerk::Kind.UsernameUpdated);
+    expect_kind("still signed in", drive(c, s, clerk::session_token_request(c, now, 0), now), clerk::Kind.Token);
+    expect_kind("the name is put back for the tests below", drive(c, s, clerk::username_update(c, "ada_lovelace"), now), clerk::Kind.UsernameUpdated);
+
     // ---- Sign-out ----
     let out = drive(c, s, clerk::sign_out(c), now);
     expect_kind("signed out", out, clerk::Kind.SignedOut);
@@ -134,7 +152,7 @@ fn main() {
     check("sign-up body", up.request.body[..] == "email_address=new%2Bone%40example.com&username=grace");
     expect_kind("sign-up sends a code", drive(n, s, up, now), clerk::Kind.CodeSent);
     expect_kind("sign-up completes", drive(n, s, clerk::code_submit(n, "424242"), now), clerk::Kind.Authenticated);
-    check("the new user is signed in", clerk::user_id(n) == "user_2");
+    check("the new user is signed in", clerk::user_id(n) == "user_3");
 
     // ---- Sign-up where the username comes after the code ----
     var m = new_client();

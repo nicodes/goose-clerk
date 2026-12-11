@@ -107,7 +107,7 @@ def snippet(name):
 def start_page():
     return """<h1>Quickstart</h1>
 <p>Install Goose 2026.6 (or use <code>mise use github:aardappel/goose@2026.6</code>), then import the library at a git ref in your program's root file. goose-clerk uses <a href="https://github.com/nicodes/goose-tls">goose-tls</a> for RSA and SHA-256, which the compiler fetches from the requirement in the library.</p>
-<pre><code>import clerk from "nicodes/goose-clerk@v0.1.0";</code></pre>
+<pre><code>import clerk from "nicodes/goose-clerk@v0.2.0";</code></pre>
 <p>Pin a tag or a commit for reproducible builds. The client needs only a publishable key (<code>pk_live_...</code> or <code>pk_test_...</code>, a public value) and an HTTP transport. Clerk secret keys are never needed and never accepted: <code>config_from_key</code> refuses anything that is not a publishable key.</p>
 """
 
@@ -115,7 +115,7 @@ def start_page():
 def guides_page():
     return f"""<h1>Guides</h1>
 <h2>The shape of the client</h2>
-<p>Every step has two halves. A function such as <code>sign_in_begin</code> returns an <code>Outcome</code>. When its <code>kind</code> is <code>Send</code>, send <code>outcome.request</code> (a method, a URL, "Name: value" header lines and a form body) with your own transport, then give the answer to <code>receive</code> as a <code>Response</code> (status, response header text, body). <code>receive</code> answers <code>Send</code> again when a step needs a second request, and otherwise a final outcome: <code>CodeSent</code>, <code>NeedsUsername</code>, <code>Authenticated</code>, <code>Token</code>, <code>SignedOut</code>, <code>Restored</code>, <code>NotSignedIn</code> or <code>Failed</code> with an <code>ErrorKey</code> and a message ready for a terminal. When the transport gets no HTTP answer, call <code>transport_failed</code>.</p>
+<p>Every step has two halves. A function such as <code>sign_in_begin</code> returns an <code>Outcome</code>. When its <code>kind</code> is <code>Send</code>, send <code>outcome.request</code> (a method, a URL, "Name: value" header lines and a form body) with your own transport, then give the answer to <code>receive</code> as a <code>Response</code> (status, response header text, body). <code>receive</code> answers <code>Send</code> again when a step needs a second request, and otherwise a final outcome: <code>CodeSent</code>, <code>NeedsUsername</code>, <code>Authenticated</code>, <code>Token</code>, <code>UsernameUpdated</code>, <code>SignedOut</code>, <code>Restored</code>, <code>NotSignedIn</code> or <code>Failed</code> with an <code>ErrorKey</code> and a message ready for a terminal. When the transport gets no HTTP answer, call <code>transport_failed</code>.</p>
 <p>The request headers carry the client token as <code>Authorization</code>, so write them to a private file rather than a command line. The response header text must include <code>Authorization</code> when the server sent one: Clerk rotates the client token, and <code>receive</code> picks the new value up. Save <code>client_token(client)</code> (private permissions) whenever <code>token_changed(client)</code> is true, then call <code>token_saved</code>.</p>
 <h2>Sign in</h2>
 <p>The identifier is an email address or, when the instance has usernames enabled, a username. The only first factor supported is the email code; a password, a second factor or a captcha answers <code>Failed</code> with <code>UnsupportedChallenge</code>. A wrong code leaves the flow open for another try. <code>code_resend</code> asks for a new code after a 30 second cooldown, and <code>flow_cancel</code> abandons the attempt.</p>
@@ -123,6 +123,8 @@ def guides_page():
 <h2>Sign up</h2>
 <p><code>sign_up_begin</code> takes an email address and, when you have it, a username. If the instance requires a username and you sent none, <code>receive</code> answers <code>NeedsUsername</code> after the code, and <code>username_submit</code> finishes the sign-up. A closed instance (a waitlist or invitation only) answers <code>SignUpRestricted</code>.</p>
 <pre><code>{snippet("sign_up.goose")}</code></pre>
+<h2>Change the username</h2>
+<p><code>username_update(client, username)</code> changes the signed-in user's username in Clerk (<code>PATCH /v1/me</code>). Clerk applies its own rules and uniqueness, so a taken name answers <code>Failed</code> with <code>UsernameTaken</code> and a disallowed one with <code>InvalidUsername</code>; the message is ready to show. On <code>UsernameUpdated</code> the cached session token is dropped: call <code>session_token_request</code> for a fresh token, which carries the new <code>username</code> claim when the session token template has one, before telling your own API about the change.</p>
 <h2>Restore, session tokens and sign-out</h2>
 <ul>
 <li><code>client_set_token</code> then <code>session_restore</code> brings back a saved session; without a token it answers <code>NotSignedIn</code> at once, and a token the server rejects is forgotten.</li>
