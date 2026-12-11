@@ -6,7 +6,7 @@ namespace clerk;
 import tls from "github.com/nicodes/goose-tls@v0.2.2";
 
 /// The library version. goose-clerk stays v0 until its owner decides otherwise.
-fn version() -> const u8[:] { return "0.1.0"; }
+fn version() -> const u8[:] { return "0.2.0"; }
 
 import .src.text;
 import .src.errors;

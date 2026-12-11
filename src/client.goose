@@ -55,6 +55,9 @@ enum Kind {
     NotSignedIn,
     /// A session token is ready in `session_token(c)`.
     Token,
+    /// The signed-in user's username was changed in Clerk. The cached session token is dropped, so the next
+    /// `session_token_request` mints a fresh one that carries the new username.
+    UsernameUpdated,
     /// The step failed; see `error`.
     Failed,
 }
@@ -77,6 +80,7 @@ enum Op {
     SignUpPrepare,
     SignUpAttempt,
     SignUpUpdate,
+    UsernameUpdate,
     Restore,
     Mint,
     Remove,
@@ -324,6 +328,18 @@ fn username_submit(c: Client&, username: const u8[:]) -> Outcome {
     path.append(c.flow_id[..]);
     c.op = Op.SignUpUpdate;
     return build(c, "PATCH", path[..], form[..]);
+}
+
+/// Changes the signed-in user's username in Clerk (`PATCH /v1/me`). Clerk enforces its own rules and uniqueness: a taken name
+/// fails with `UsernameTaken` and a disallowed one with `InvalidUsername`; show `message` to the player. On `UsernameUpdated`
+/// the cached session token is dropped, so ask for a new one before telling an API about the change.
+fn username_update(c: Client&, username: const u8[:]) -> Outcome {
+    if !is_signed_in(c) { return failed(ErrorKey.SessionExpired); }
+    if !valid_username(username) { return failed(ErrorKey.InvalidUsername); }
+    var form: u8[>..] = [];
+    field(form, "username", username);
+    c.op = Op.UsernameUpdate;
+    return build(c, "PATCH", "/v1/me", form[..]);
 }
 
 /// Abandons the sign-in or sign-up in progress. Local only; Clerk expires the attempt by itself.
@@ -614,6 +630,11 @@ fn receive(c: Client&, resp: Response, now: i64) -> Outcome {
             clear_flow(c);
             return failed(ErrorKey.UnsupportedChallenge);
         },
+        UsernameUpdate => {
+            c.jwt.clear();
+            c.jwt_exp = 0;
+            return success(Kind.UsernameUpdated);
+        },
         Restore => {
             if !pick_session(c, client, "") {
                 clear_session(c);
@@ -658,6 +679,7 @@ fn kind_name(k: Kind) -> const u8[:] {
         Restored => { return "restored"; },
         NotSignedIn => { return "not_signed_in"; },
         Token => { return "token"; },
+        UsernameUpdated => { return "username_updated"; },
         Failed => { return "failed"; },
     }
 }

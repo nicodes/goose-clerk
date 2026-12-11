@@ -219,6 +219,20 @@ fn handle(s: Server&, req: clerk::Request, origin: const u8[:]) -> clerk::Respon
         if !s.verified { return reply(s, 200, "{\"id\":\"sua_1\",\"status\":\"missing_requirements\"}", false); }
         return complete(s, add_user(s, s.cur_email[..], s.cur_name[..]));
     }
+    if method == "PATCH" && path == "/v1/me" {
+        if !s.active { return error(s, 401, "authentication_invalid", ""); }
+        let name = form(body, "username", f1);
+        if !f1 || name.len == 0 { return error(s, 422, "form_param_nil", "username"); }
+        if name.len < 3 { return error(s, 422, "form_username_invalid_length", "username"); }
+        for i in s.users.len {
+            if eq_ci(s.users[i].id[..], s.session_user[..]) {
+                if username_taken(s, name[..]) && !eq_ci(s.users[i].username[..], name[..]) { return error(s, 422, "form_identifier_exists", "username"); }
+                s.users[i].username.clear();
+                s.users[i].username.append(name[..]);
+            }
+        }
+        return reply(s, 200, "{\"object\":\"user\"}", false);
+    }
     if method == "GET" && path == "/v1/client" {
         if auth.len == 0 { return reply(s, 200, client_json(s)[..], true); }
         let c = client_json(s);
